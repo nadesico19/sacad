@@ -10,8 +10,16 @@
  */
 
 using System;
+#if GSTARCAD_LEGACY
+using AcDb = GrxCAD.DatabaseServices;
+using AcGe = GrxCAD.Geometry;
+#elif GSTARCAD
+using AcDb = Gssoft.Gscad.DatabaseServices;
+using AcGe = Gssoft.Gscad.Geometry;
+#else
 using AcDb = Autodesk.AutoCAD.DatabaseServices;
 using AcGe = Autodesk.AutoCAD.Geometry;
+#endif
 
 // ReSharper disable InconsistentNaming
 

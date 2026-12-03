@@ -1,4 +1,4 @@
-﻿/* Copyright (c) 2022 Chin Ako <nadesico19@gmail.com>
+/* Copyright (c) 2022 Chin Ako <nadesico19@gmail.com>
  * sacad is licensed under Mulan PubL v2.
  * You can use this software according to the terms and conditions of the Mulan PubL v2.
  * You may obtain a copy of Mulan PubL v2 at:
@@ -11,7 +11,13 @@
 
 using System;
 using System.Linq;
+#if GSTARCAD_LEGACY
+using AcDb = GrxCAD.DatabaseServices;
+#elif GSTARCAD
+using AcDb = Gssoft.Gscad.DatabaseServices;
+#else
 using AcDb = Autodesk.AutoCAD.DatabaseServices;
+#endif
 
 // ReSharper disable InconsistentNaming
 

@@ -66,11 +66,17 @@ class ComAcad:
         return self._acad
 
     @retryable
-    def show(self):
+    def show(self, create_document=False):
         try:
             self._acad.Visible = True
+            if create_document and self._acad.Documents.Count == 0:
+                self._acad.Documents.Add()
         except AttributeError as attr_err:
             raise RetryError(attr_err)
+        except pythoncom.com_error as com_err:
+            if com_err.hresult == RPC_E_CALL_REJECTED:
+                raise RetryError(com_err)
+            raise
 
     def activate(self):
         with suppress(Exception):

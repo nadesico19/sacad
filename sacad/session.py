@@ -9,9 +9,12 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 
+import logging
 import threading
+import time
 import uuid
 from asyncio import Future
+from contextlib import contextmanager
 from typing import Callable, Optional
 
 from sacad import env
@@ -27,10 +30,28 @@ from sacad.io import Requester
 
 __all__ = ['Session']
 
+_logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def _connection_phase(version, phase):
+    started = time.monotonic()
+    _logger.info('CAD %s %s started', version, phase)
+    try:
+        yield
+    except Exception:
+        _logger.info('CAD %s %s failed after %.3f s',
+                     version, phase, time.monotonic() - started)
+        raise
+    else:
+        _logger.info('CAD %s %s finished after %.3f s',
+                     version, phase, time.monotonic() - started)
+
 
 class Session:
     def __init__(self, acad_name: str, host: str, port: int):
         self._name = acad_name
+        self._is_gstar = acad_name in env.GSTAR_NAME_PROGID_MAP
         self._host = host
         self._port = port
         self._skey = str(uuid.uuid1())
@@ -44,21 +65,28 @@ class Session:
         self._precheck()
 
     def open(self, netload=True):
-        self._com = ComAcad(env.acad_progid(self._name))
-        self._com.show()
+        dllpath = env.find_dll(self._name) if netload else None
+        if netload and not dllpath:
+            raise AcadNotSupportedError(
+                f'SacadMgd.dll for CAD version {self._name} is not found.')
 
-        if netload:
-            dllpath = env.find_dll(self._name)
-            if not dllpath:
-                raise AcadNotSupportedError(
-                    f'SacadMgd.dll for AutoCAD {self._name} is not found.')
-            self._com.netload(dllpath)
+        progid = env.gstar_progid if self._is_gstar else env.acad_progid
+        with _connection_phase(self._name, 'COM dispatch'):
+            self._com = ComAcad(progid(self._name))
+        with _connection_phase(self._name, 'CAD window setup'):
+            self._com.show(create_document=self._is_gstar)
+        if dllpath:
+            with _connection_phase(self._name, 'NETLOAD dispatch'):
+                self._com.netload(dllpath)
 
-        self._req.open(self._host, self._port,
-                       on_listening=lambda: self._com.connect(
-                           f'{self._host}:{self._port}', self._skey))
+        def send_connect():
+            with _connection_phase(self._name, 'SACAD_CONNECT dispatch'):
+                self._com.connect(f'{self._host}:{self._port}', self._skey)
 
-        self._ensure_connection()
+        with _connection_phase(self._name, 'TCP handshake'):
+            self._req.open(self._host, self._port, on_listening=send_connect)
+        with _connection_phase(self._name, 'plugin ping'):
+            self._ensure_connection()
 
     def reset(self):
         self._req.reset()
@@ -104,6 +132,12 @@ class Session:
         return self._com
 
     def _precheck(self):
+        if self._is_gstar:
+            if self._name not in env.available_gstar():
+                raise AcadNotFoundError(
+                    f'GstarCAD version {self._name} is not found in the registry.')
+            return
+
         acad_names = env.available_acad()
         if not acad_names:
             raise AcadNotFoundError(

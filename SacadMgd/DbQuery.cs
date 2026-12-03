@@ -1,4 +1,4 @@
-﻿/* Copyright (c) 2022 Chin Ako <nadesico19@gmail.com>
+/* Copyright (c) 2022 Chin Ako <nadesico19@gmail.com>
  * sacad is licensed under Mulan PubL v2.
  * You can use this software according to the terms and conditions of the Mulan PubL v2.
  * You may obtain a copy of Mulan PubL v2 at:
@@ -12,10 +12,22 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+#if GSTARCAD_LEGACY
+using AcAp = GrxCAD.ApplicationServices;
+using AcDb = GrxCAD.DatabaseServices;
+using AcEi = GrxCAD.EditorInput;
+using AcGe = GrxCAD.Geometry;
+#elif GSTARCAD
+using AcAp = Gssoft.Gscad.ApplicationServices;
+using AcDb = Gssoft.Gscad.DatabaseServices;
+using AcEi = Gssoft.Gscad.EditorInput;
+using AcGe = Gssoft.Gscad.Geometry;
+#else
 using AcAp = Autodesk.AutoCAD.ApplicationServices;
 using AcDb = Autodesk.AutoCAD.DatabaseServices;
 using AcEi = Autodesk.AutoCAD.EditorInput;
 using AcGe = Autodesk.AutoCAD.Geometry;
+#endif
 
 // ReSharper disable InconsistentNaming
 
@@ -54,7 +66,7 @@ namespace SacadMgd
             {
                 var clientDb = database?.__mbr__;
 
-                AcDb.Extents3d extents;
+                AcDb.Extents3d? extents;
                 using (var trans = db.TransactionManager.StartTransaction())
                 {
                     InsertSymbol(db, clientDb?.text_style_table, result);
@@ -99,7 +111,8 @@ namespace SacadMgd
                             extents = new AcDb.Extents3d(db.Extmin, db.Extmax);
                         }
 
-                        ZoomExtents(db, extents);
+                        if (extents.HasValue)
+                            ZoomExtents(db, extents.Value);
                     }
                 }
             }
@@ -265,13 +278,13 @@ namespace SacadMgd
             insertion_point = resPoint.Value;
         }
 
-        private AcDb.Extents3d InsertModelSpace(Database clientDb,
+        private AcDb.Extents3d? InsertModelSpace(Database clientDb,
             AcDb.Database db, AcDb.Transaction trans, DbInsertResult result)
         {
-            var extents = new AcDb.Extents3d();
+            AcDb.Extents3d? extents = null;
             if (clientDb?.block_table?.ContainsKey(
                     AcDb.BlockTableRecord.ModelSpace) != true)
-                return extents;
+                return null;
 
             var transform = insertion_point != null
                 ? AcGe.Matrix3d.Displacement(insertion_point.ToVector3d())
@@ -297,7 +310,10 @@ namespace SacadMgd
                         newEntity.Bounds.HasValue)
                     {
                         (newEntity as AcDb.Dimension)?.GenerateLayout();
-                        extents.AddExtents(newEntity.GeometricExtents);
+                        var bounds = newEntity.GeometricExtents;
+                        if (extents.HasValue)
+                            bounds.AddExtents(extents.Value);
+                        extents = bounds;
                     }
 
                     result.num_inserted++;
@@ -761,6 +777,8 @@ namespace SacadMgd
                     DeleteGroups(db, clientDb?.group_dict, trans, result);
                     trans.Commit();
                 }
+
+                result.status = Status.Success;
             }
             catch (Exception ex)
             {

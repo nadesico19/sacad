@@ -27,7 +27,7 @@ from sacad.crud import (
     DBDeleteQuery,
     SelectMode,
 )
-from sacad.env import available_acad
+from sacad.env import available_acad, available_gstar
 from sacad.session import Session
 
 __all__ = [
@@ -172,6 +172,11 @@ class Acad:
                  AutoCAD which is available on the operating system.
         """
         return available_acad()
+
+    @staticmethod
+    def get_available_gstar() -> List[str]:
+        """Get installed GstarCAD version identifiers, such as GSTAR_2027."""
+        return available_gstar()
 
     @property
     def name(self) -> str:

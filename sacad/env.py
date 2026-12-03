@@ -13,12 +13,21 @@ import os
 import winreg
 
 from sacad import config
+from sacad._registry import (
+    ACAD_VERSION_NAME_MAP, GSTAR_NAME_CLSID_MAP, available_acad, available_gstar,
+)
+from sacad.constant import (
+    GSTAR_2019, GSTAR_2020, GSTAR_2021, GSTAR_2022, GSTAR_2023,
+    GSTAR_2024, GSTAR_2025, GSTAR_2026, GSTAR_2027,
+)
 
-from typing import List, Optional
+from typing import Optional
 
 __all__ = [
     'available_acad',
+    'available_gstar',
     'acad_progid',
+    'gstar_progid',
     'find_dll',
     'is_implemented',
 ]
@@ -41,39 +50,11 @@ ACAD_NAME_PROGID_MAP = {
     '2024': 'AutoCAD.Application.24.3',
 }
 
-ACAD_VERSION_NAME_MAP = {
-    'R18.0': '2010',
-    'R18.1': '2011',
-    'R18.2': '2012',
-    'R19.0': '2013',
-    'R19.1': '2014',
-    'R20.0': '2015',
-    'R20.1': '2016',
-    'R21.0': '2017',
-    'R22.0': '2018',
-    'R23.0': '2019',
-    'R23.1': '2020',
-    'R24.0': '2021',
-    'R24.1': '2022',
-    'R24.2': '2023',
-    'R24.3': '2024',
+GSTAR_NAME_PROGID_MAP = {
+    name: f'Gcad.Application.{name[-2:]}' for name in GSTAR_NAME_CLSID_MAP
 }
 
-
-def available_acad() -> List[str]:
-    versions = []
-
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
-                            r'SOFTWARE\Autodesk\AutoCAD') as regkey:
-            while True:
-                versions.append(winreg.EnumKey(regkey, len(versions)))
-    except OSError as e:
-        if e.winerror != 259:  # ERROR_NO_MORE_ITEMS
-            raise e
-
-    return [ACAD_VERSION_NAME_MAP[k] for k in ACAD_VERSION_NAME_MAP if
-            k in versions]
+GSTAR_DLL_BASE_YEARS = (2027, 2026, 2024, 2019)
 
 
 def is_implemented(name: str) -> bool:
@@ -84,8 +65,28 @@ def acad_progid(name: str) -> str:
     return ACAD_NAME_PROGID_MAP[name]
 
 
+def gstar_progid(name: str) -> str:
+    progid = GSTAR_NAME_PROGID_MAP[name]
+    clsid = GSTAR_NAME_CLSID_MAP[name]
+    # Some releases register a different alias for this coclass.
+    try:
+        registered = winreg.QueryValue(winreg.HKEY_CLASSES_ROOT,
+                                       fr'{progid}\CLSID')
+    except FileNotFoundError:
+        return clsid
+    return progid if registered.upper() == clsid else clsid
+
+
 def find_dll(name: str) -> Optional[str]:
     dllfolder = config.dll_location
+    if name in GSTAR_NAME_PROGID_MAP:
+        year = int(name[-4:])
+        base_year = next(base for base in GSTAR_DLL_BASE_YEARS if base <= year)
+        for candidate in range(year, base_year - 1, -1):
+            path = os.path.join(dllfolder, f'gstarcad-{candidate}', 'SacadMgd.dll')
+            if os.path.isfile(path):
+                return path
+        return None
 
     acad_names_desc = list(reversed(ACAD_NAME_PROGID_MAP.keys()))
     if name not in acad_names_desc:

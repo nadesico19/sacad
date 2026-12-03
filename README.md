@@ -79,6 +79,9 @@ As mentioned previously, there is a library implemented in C#, which based on
 ObjectARX's Managed Wrapper Classes. Information related to building this
 library is described in the [building instructions](BUILDING.md).
 
+To package the Windows stdio MCP for Codex and WorkBuddy, see the
+[MCP packaging instructions](BUILDING.md#打包-mcp).
+
 # ~~Roadmap~~
 
 ~~In the first phase, I will focus on the CRUD of AutoCAD's document database,~~

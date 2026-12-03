@@ -1,0 +1,8 @@
+.idea/
+.tmp/
+/mcp/runtime/
+/mcp/**/__pycache__/
+/SacadMgd/packages/
+/SacadMgd/SacadMgd/obj/
+/SacadMgd/SacadMgd/packages/
+/SacadMgd/GstarCAD/obj/

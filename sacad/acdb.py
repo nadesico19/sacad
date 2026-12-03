@@ -99,6 +99,7 @@ class LineWeight(IntEnum):
     BY_BLOCK = -2
     BY_LAYER = -1
     BY_LINE_WEIGHT_DEFAULT = -3
+    BY_DIPS = -4  # GstarCAD ByDIPs.
     LINE_WEIGHT_000 = 0
     LINE_WEIGHT_005 = 5
     LINE_WEIGHT_009 = 9

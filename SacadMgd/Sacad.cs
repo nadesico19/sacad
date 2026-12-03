@@ -1,4 +1,4 @@
-﻿/* Copyright (c) 2022 Chin Ako <nadesico19@gmail.com>
+/* Copyright (c) 2022 Chin Ako <nadesico19@gmail.com>
  * sacad is licensed under Mulan PubL v2.
  * You can use this software according to the terms and conditions of the Mulan PubL v2.
  * You may obtain a copy of Mulan PubL v2 at:
@@ -16,9 +16,19 @@ using System.Linq;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
+#if GSTARCAD_LEGACY
+using AcAp = GrxCAD.ApplicationServices;
+using AcEi = GrxCAD.EditorInput;
+using AcRt = GrxCAD.Runtime;
+#elif GSTARCAD
+using AcAp = Gssoft.Gscad.ApplicationServices;
+using AcEi = Gssoft.Gscad.EditorInput;
+using AcRt = Gssoft.Gscad.Runtime;
+#else
 using AcAp = Autodesk.AutoCAD.ApplicationServices;
 using AcEi = Autodesk.AutoCAD.EditorInput;
 using AcRt = Autodesk.AutoCAD.Runtime;
+#endif
 
 [assembly: AcRt.ExtensionApplication(typeof(SacadMgd.Sacad))]
 [assembly: AcRt.CommandClass(typeof(SacadMgd.Sacad))]
